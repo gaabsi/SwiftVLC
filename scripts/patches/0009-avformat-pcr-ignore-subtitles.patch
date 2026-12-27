@@ -1,0 +1,63 @@
+# Do not let sparse subtitle tracks drive the PCR of the avformat demuxer.
+#
+# The PCR is the lowest DTS of all tracks, subtitles included (even when not
+# selected). It freezes between two cues then jumps by several seconds: each
+# jump is a "clock gap" that resets the input clock, so the file is read
+# without pacing and the reported time runs away. The mkv demuxer already
+# ignores subtitle tracks here (UpdatePCR).
+diff --git a/modules/demux/avformat/demux.c b/modules/demux/avformat/demux.c
+--- a/modules/demux/avformat/demux.c
++++ b/modules/demux/avformat/demux.c
+@@ -803,8 +803,31 @@
+         vlc_input_title_Delete( p_sys->p_title );
+ 
+     free( p_sys );
++}
++
++/* Subtitle and data packets are sparse: letting them drive the PCR freezes it
++ * between two cues, then makes it jump. Only use them when there is no audio
++ * nor video track. */
++static bool IsAVTrack( const struct avformat_track_s *p_track )
++{
++    return p_track->p_es != NULL &&
++           ( p_track->es_format.i_cat == VIDEO_ES ||
++             p_track->es_format.i_cat == AUDIO_ES );
++}
++
++static bool HasAVTrack( const demux_sys_t *p_sys )
++{
++    for( unsigned i = 0; i < p_sys->i_tracks; i++ )
++        if( IsAVTrack( &p_sys->tracks[i] ) )
++            return true;
++    return false;
+ }
+ 
++static bool TrackDrivesPCR( const struct avformat_track_s *p_track, bool b_has_av )
++{
++    return b_has_av ? IsAVTrack( p_track ) : p_track->p_es != NULL;
++}
++
+ /*****************************************************************************
+  * Demux:
+  *****************************************************************************/
+@@ -962,17 +985,18 @@
+     if( p_frame->i_dts != VLC_TICK_INVALID && p_track->p_es != NULL )
+         p_track->i_pcr = p_frame->i_dts;
+ 
++    const bool b_has_av = HasAVTrack( p_sys );
+     vlc_tick_t i_ts_max = VLC_TICK_MIN;
+     for( unsigned i = 0; i < p_sys->i_tracks; i++ )
+     {
+-        if( p_sys->tracks[i].p_es != NULL )
++        if( TrackDrivesPCR( &p_sys->tracks[i], b_has_av ) )
+             i_ts_max = __MAX( i_ts_max, p_sys->tracks[i].i_pcr );
+     }
+ 
+     vlc_tick_t i_ts_min = VLC_TICK_MAX;
+     for( unsigned i = 0; i < p_sys->i_tracks; i++ )
+     {
+-        if( p_sys->tracks[i].p_es != NULL &&
++        if( TrackDrivesPCR( &p_sys->tracks[i], b_has_av ) &&
+                 p_sys->tracks[i].i_pcr != VLC_TICK_INVALID &&
+                 p_sys->tracks[i].i_pcr + VLC_TICK_FROM_SEC(10)>= i_ts_max )
+             i_ts_min = __MIN( i_ts_min, p_sys->tracks[i].i_pcr );

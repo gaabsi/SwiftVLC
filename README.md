@@ -12,7 +12,10 @@
 > **Fork note (`gaabsi/SwiftVLC`, branch `sweetfin`):** same as SwiftVLC 1.0.0, plus
 > [`scripts/patches/0007-ass-coretext.patch`](scripts/patches/0007-ass-coretext.patch), which enables the
 > CoreText font provider in libass so ASS/SSA subtitles render with system fonts. It is a backport of
-> VideoLAN commit `f8dc762ea0`. The release ships iOS, tvOS and Mac Catalyst slices only.
+> VideoLAN commit `f8dc762ea0`. Two playback fixes are included as well:
+> [`0008`](scripts/patches/0008-mkv-multiple-default-editions.patch) (MKV files with several chapter editions
+> were rejected) and [`0009`](scripts/patches/0009-avformat-pcr-ignore-subtitles.patch) (runaway time when
+> subtitle tracks drove the avformat clock). The release ships iOS, tvOS and Mac Catalyst slices only.
 
 A Swift wrapper around [libVLC](https://www.videolan.org/vlc/libvlc.html) for iOS, macOS, tvOS, visionOS, and Mac Catalyst.
 

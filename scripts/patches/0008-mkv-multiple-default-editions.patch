@@ -1,0 +1,20 @@
+# Keep every chapter edition when a Matroska file contains several of them.
+#
+# The loop looking for chapter translations tests and increments the outer
+# index (i) instead of its own (j), so editions are skipped. When the default
+# edition is the last one, i_current_edition ends up out of range, the segment
+# is rejected ("cannot use the segment") and VLC falls back to avformat: its
+# PCR follows sparse subtitle tracks (runaway input time) and text subtitles
+# have no codec.
+diff --git a/modules/demux/mkv/virtual_segment.cpp b/modules/demux/mkv/virtual_segment.cpp
+--- a/modules/demux/mkv/virtual_segment.cpp
++++ b/modules/demux/mkv/virtual_segment.cpp
+@@ -281,7 +281,7 @@ virtual_segment_c::virtual_segment_c( matroska_segment_c & main_segment, std::ve
+         virtual_edition_c * p_vedition = new virtual_edition_c( main_segment.stored_editions[i], main_segment, p_opened_segments );
+ 
+         bool b_has_translate = false;
+-        for (size_t j=0; i < p_vedition->vchapters.size(); i++)
++        for (size_t j=0; j < p_vedition->vchapters.size(); j++)
+         {
+             if ( p_vedition->vchapters[j]->segment.translations.size() != 0 )
+             {
